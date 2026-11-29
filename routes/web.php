@@ -124,6 +124,8 @@ Route::middleware(['auth', 'role:siswa', 'student.profile'])->prefix('siswa')->n
     Route::get('/pembayaran', StudentPaymentIndex::class)->name('payments');
     Route::get('/akademik', StudentAcademicIndex::class)->name('academic');
     Route::get('/profil', StudentProfile::class)->name('profile');
+    Route::get('/e-rapor/unduh', [App\Http\Controllers\PdfCetakController::class, 'cetakSiswa'])
+        ->name('e-rapor.unduh');
     Route::get('/pengajuan-pembayaran/{submission}/bukti', [PaymentSubmissionProofController::class, 'show'])
         ->name('payment-submissions.proof');
 });

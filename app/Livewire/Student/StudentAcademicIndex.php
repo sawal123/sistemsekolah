@@ -3,6 +3,7 @@
 namespace App\Livewire\Student;
 
 use App\Models\Absensi;
+use App\Models\Rapor;
 use App\Services\StudentPortalService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -23,6 +24,10 @@ class StudentAcademicIndex extends Component
             ->selectRaw("SUM(CASE WHEN status = 'hadir' THEN 1 ELSE 0 END) as hadir, SUM(CASE WHEN status = 'izin' THEN 1 ELSE 0 END) as izin, SUM(CASE WHEN status = 'sakit' THEN 1 ELSE 0 END) as sakit, SUM(CASE WHEN status = 'alpa' THEN 1 ELSE 0 END) as alpa")
             ->first();
 
-        return view('livewire.student.student-academic-index', compact('siswa', 'tahunAjaran', 'rombel', 'jadwal', 'attendance'));
+        $rapor = $tahunAjaran
+            ? Rapor::where('siswa_id', $siswa->id)->where('tahun_ajaran_id', $tahunAjaran->id)->first()
+            : null;
+
+        return view('livewire.student.student-academic-index', compact('siswa', 'tahunAjaran', 'rombel', 'jadwal', 'attendance', 'rapor'));
     }
 }

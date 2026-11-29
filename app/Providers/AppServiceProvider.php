@@ -2,11 +2,16 @@
 
 namespace App\Providers;
 
+use App\Models\PaymentSubmission;
 use App\Models\PpdbGelombang;
 use App\Models\Setting;
+use App\Models\Siswa;
+use App\Policies\PaymentSubmissionPolicy;
+use App\Policies\SiswaPolicy;
 use App\Services\VisitorPopupService;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::policy(Siswa::class, SiswaPolicy::class);
+        Gate::policy(PaymentSubmission::class, PaymentSubmissionPolicy::class);
+
         View::composer('layouts.landing', function ($view) {
             $view->with('siteSettings', Setting::pluck('value', 'key'));
             $view->with('visitorPopup', app(VisitorPopupService::class)->nextFor(request()));
