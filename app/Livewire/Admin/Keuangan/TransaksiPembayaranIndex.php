@@ -458,6 +458,7 @@ class TransaksiPembayaranIndex extends Component
         }
 
         $ids = [];
+        $totalPaid = 0.0;
 
         foreach ($this->selectedItems as $item) {
             $tagihan = Tagihan::find($item['tagihan_id']);
@@ -479,6 +480,15 @@ class TransaksiPembayaranIndex extends Component
             );
 
             $ids[] = $pembayaran->id;
+            $totalPaid += (float) $nominal;
+        }
+
+        if (! empty($ids)) {
+            $siswa = Siswa::with(['user', 'unit'])->find($this->selectedSiswaId);
+            if ($siswa) {
+                app(\App\Services\Notifications\MultiChannelNotificationService::class)
+                    ->notifyCashPaymentSuccess($siswa, $ids, $totalPaid);
+            }
         }
 
         $this->lastPembayaranIds = $ids;
