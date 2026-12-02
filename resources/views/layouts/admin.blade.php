@@ -40,6 +40,7 @@
 
     @livewireScripts
     <x-ui.toast />
+    <x-ui.confirm-dialog />
 
     <script>
         function setupAdminStores() {

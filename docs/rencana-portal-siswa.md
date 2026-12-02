@@ -130,7 +130,7 @@ Pada approval gunakan `lockForUpdate()` pada submission dan tagihan agar dua adm
 - [x] Tambahkan middleware validasi profil siswa serta redirect login berbasis role.
 - [x] Tambahkan `layouts.siswa`, header, dan bottom navigation mobile khusus portal siswa.
 - [x] Buat route dan komponen `StudentDashboard` terpisah dari `App\Livewire\Dashboard`.
-- [ ] Tambahkan policy/helper sentral untuk memastikan resource dimiliki siswa yang login.
+- [x] Tambahkan policy/helper sentral untuk memastikan resource dimiliki siswa yang login.
 
 ### Fase 2 — Pembayaran dan verifikasi admin
 
@@ -151,7 +151,7 @@ Pada approval gunakan `lockForUpdate()` pada submission dan tagihan agar dua adm
 ### Fase 4 — Hardening dan kualitas
 
 - [x] Pastikan query tagihan/pengajuan dan akses bukti memiliki ownership guard di backend, bukan hanya filter UI.
-- [ ] Rate-limit unggah bukti dan aksi approval; log keputusan admin.
+- [x] Rate-limit unggah bukti dan aksi approval; log keputusan admin.
 - [ ] Tambahkan empty state, error state, skeleton loading, serta aksesibilitas keyboard/screen reader.
 - [ ] Uji responsivitas pada 360, 390, 768, dan desktop; uji dark/light mode bila tema tetap didukung.
 - [ ] Tambahkan retensi berkas bukti dan kebijakan penghapusan yang tidak merusak audit transaksi.

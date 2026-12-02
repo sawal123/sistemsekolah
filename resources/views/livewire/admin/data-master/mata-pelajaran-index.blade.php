@@ -144,7 +144,7 @@
 
                 {{-- Filter Jenjang --}}
                 <div class="w-40 flex-shrink-0">
-                    <x-ui.select wire:model.live="filterJenjang" :options="['' => 'Semua Jenjang', 'SMP' => 'SMP', 'SMA' => 'SMA', 'SMK' => 'SMK', 'Umum' => 'Umum']" />
+                    <x-ui.select wire:model.live="filterJenjang" :options="['' => 'Semua Jenjang', 'SD' => 'SD', 'SMP' => 'SMP', 'SMA' => 'SMA', 'SMK' => 'SMK', 'Umum' => 'Umum']" />
                 </div>
 
                 {{-- Filter Kelompok --}}
@@ -283,13 +283,13 @@
                     <x-ui.select label="Kelompok" wire:model="kelompok" :options="['Nasional', 'Kewilayahan', 'Peminatan', 'Mulok']" placeholder="Pilih Kelompok" />
 
                     {{-- Jenjang --}}
-                    <x-ui.select label="Jenjang" wire:model.live="jenjang" :options="['SMP', 'SMA', 'SMK', 'Umum']"
+                    <x-ui.select label="Jenjang" wire:model.live="jenjang" :options="['SD', 'SMP', 'SMA', 'SMK', 'Umum']"
                         placeholder="Pilih Jenjang" />
                 </div>
 
-                @if($jenjang === 'SMK')
-                    <x-ui.select label="Jurusan SMK" wire:model="jurusan_id"
-                        :options="['' => 'Pilih Jurusan'] + $jurusans->mapWithKeys(fn($j) => [$j->id => $j->kode . ' - ' . $j->nama])->toArray()" />
+                @if(in_array($jenjang, ['SMA', 'SMK']))
+                    <x-ui.select label="Jurusan / Peminatan" wire:model="jurusan_id"
+                        :options="['' => 'Pilih Jurusan / Peminatan'] + $jurusans->mapWithKeys(fn($j) => [$j->id => $j->kode . ' - ' . $j->nama])->toArray()" />
                 @endif
 
                 {{-- Action Buttons --}}

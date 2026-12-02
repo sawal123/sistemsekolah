@@ -63,3 +63,14 @@ Setiap kali Agent mengerjakan item dari **Daftar Backlog Optimasi & Perbaikan Da
    - Perbarui kolom **Status** pada tabel ringkasan backlog dari `⏳ Belum Dikerjakan` menjadi `🔄 Sebagian` atau `✅ Selesai (YYYY-MM-DD)` beserta ringkasan singkat file yang diubah.
    - Jangan menghapus riwayat masalah/solusi di dokumen tersebut agar tetap menjadi referensi arsitektur bagi sesi berikutnya.
 
+
+
+---
+
+<!-- antislop:start -->
+## 4. Standar Desain Visual & Anti-Slop (`design.md` & `antislop.md`)
+
+Untuk seluruh pengerjaan antarmuka pengguna (UI), halaman Blade, komponen Livewire, copywriting, dan tata letak responsif:
+- Baca [`design.md`](design.md) untuk acuan identitas visual, token warna, tipografi, dial `ENERGY 2 / RHYTHM 2 / MOTION 1`, dan hierarki komponen.
+- Terapkan [`antislop.md`](antislop.md) sebagai penyaring mutu (*strict quality filter*) agar antarmuka terhindar dari AI-slop: dilarang menggunakan gradien pelangi klise, metrik palsu, copy pemasaran generik, atau placeholder kosong tanpa navigasi yang jelas.
+<!-- antislop:end -->

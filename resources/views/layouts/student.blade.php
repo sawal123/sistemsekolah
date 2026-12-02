@@ -36,5 +36,6 @@
     </nav>
     <x-ui.toast />
     @livewireScripts
+    <x-ui.confirm-dialog />
 </body>
 </html>

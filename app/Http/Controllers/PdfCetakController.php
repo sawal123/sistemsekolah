@@ -14,31 +14,53 @@ class PdfCetakController extends Controller
     public function cetak(Request $request, $siswa_id)
     {
         $taId = $request->query('ta');
-        if (!$taId) {
+        if (! $taId) {
             abort(404, 'Tahun Ajaran tidak spesifik.');
         }
 
-        $user = auth()->user();
-        if ($user && $user->hasRole('guru') && !$user->hasRole('admin')) {
-            $isWali = false;
-            if ($user->guru) {
-                $isWali = \App\Models\Rombel::where('wali_kelas_id', $user->guru->id)
-                    ->where('tahun_ajaran_id', $taId)
-                    ->whereHas('anggotaRombels', fn ($q) => $q->where('siswa_id', $siswa_id))
-                    ->exists();
-            }
-            if (!$isWali) {
-                abort(403, 'Akses ditolak: Anda hanya dapat mencetak e-Rapor untuk siswa di kelas perwalian Anda.');
-            }
-        }
-
-        $ta = TahunAjaran::find($taId);
-        $siswa = Siswa::with(['user', 'kelas.wali_kelas.user'])->findOrFail($siswa_id);
-        
+        $siswa = Siswa::with(['user', 'kelas.wali_kelas.user', 'unit'])->findOrFail($siswa_id);
         $rapor = Rapor::where('siswa_id', $siswa_id)
             ->where('tahun_ajaran_id', $taId)
             ->with('kelas.wali_kelas.user')
             ->first();
+
+        $user = auth()->user();
+        if ($user && ! $user->can('downloadRapor', [$siswa, $rapor])) {
+            abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengunduh e-Rapor ini.');
+        }
+
+        return $this->generateRaporPdf($siswa, (int) $taId, $rapor);
+    }
+
+    public function cetakSiswa(Request $request)
+    {
+        $user = auth()->user();
+        $siswa = $user?->siswa;
+        if (! $siswa) {
+            abort(403, 'Akun ini tidak terhubung dengan profil siswa.');
+        }
+
+        $taId = $request->query('ta') ?: TahunAjaran::where('is_active', true)->value('id');
+        if (! $taId) {
+            abort(404, 'Tahun Ajaran tidak ditemukan.');
+        }
+
+        $siswa->loadMissing(['user', 'kelas.wali_kelas.user', 'unit']);
+        $rapor = Rapor::where('siswa_id', $siswa->id)
+            ->where('tahun_ajaran_id', $taId)
+            ->with('kelas.wali_kelas.user')
+            ->first();
+
+        if (! $user->can('downloadRapor', [$siswa, $rapor])) {
+            abort(403, 'e-Rapor belum dapat diunduh karena masih dalam proses rekapitulasi/belum dikunci oleh sekolah.');
+        }
+
+        return $this->generateRaporPdf($siswa, (int) $taId, $rapor);
+    }
+
+    private function generateRaporPdf(Siswa $siswa, int $taId, ?Rapor $rapor)
+    {
+        $ta = TahunAjaran::findOrFail($taId);
 
         $rombelRapor = $siswa->rombelPadaTahunAjaran($taId);
         $kelasRapor = $rapor?->kelas ?? $rombelRapor?->kelas ?? $siswa->kelas;
@@ -58,13 +80,13 @@ class PdfCetakController extends Controller
             $rapor->setRelation('siswa', $siswa);
         }
 
-        // Pengelompokan Data Mapel jika ada kategori, namun default kita lemparkan flat
-        $kkmDefault = 75; // Diambil dari rata-rata kkm jika nihil
-
         // QR Code Generator (Base64 agar bisa dirender oleh DomPDF)
         $urlValidasi = url('/rapor/validasi/' . ($rapor ? $rapor->id : 'preview'));
-        // Menggunakan library SimpleQrCode
-        $qrCodeBase64 = base64_encode(QrCode::format('svg')->size(100)->generate($urlValidasi));
+        if (class_exists(QrCode::class)) {
+            $qrCodeBase64 = base64_encode(QrCode::format('svg')->size(100)->generate($urlValidasi));
+        } else {
+            $qrCodeBase64 = base64_encode('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><text x="50" y="52" font-family="sans-serif" font-size="9" text-anchor="middle" font-weight="bold" fill="#64748b">E-RAPOR VALID</text><text x="50" y="65" font-family="sans-serif" font-size="7" text-anchor="middle" fill="#94a3b8">KEMDIKBUD</text></svg>');
+        }
 
         // Peringkat Kolektif
         $peringkat = '-';
@@ -73,7 +95,7 @@ class PdfCetakController extends Controller
                 ->where('tahun_ajaran_id', $taId)
                 ->with(['siswa.nilais' => fn ($query) => $query->where('tahun_ajaran_id', $taId)->with('mapel')])
                 ->get();
-            
+
             $rankings = [];
             foreach ($semuaRapor as $rp) {
                 $rankings[$rp->siswa_id] = $rp->rata_rata_nilai;
@@ -81,7 +103,7 @@ class PdfCetakController extends Controller
             arsort($rankings);
             $r = 1;
             foreach ($rankings as $sId => $avg) {
-                if ($sId == $siswa_id) {
+                if ($sId == $siswa->id) {
                     $peringkat = $r;
                     break;
                 }
@@ -90,20 +112,20 @@ class PdfCetakController extends Controller
         }
 
         // Tembak Data ke View PDF Baru
+        $unit = $siswa->unit;
         $pdf = Pdf::loadView('rapor-pdf', compact(
-            'siswa', 'ta', 'rapor', 'nilais', 'qrCodeBase64', 'peringkat'
+            'siswa', 'ta', 'rapor', 'nilais', 'qrCodeBase64', 'peringkat', 'unit'
         ))->setPaper('A4', 'portrait');
 
         $tahunAman = str_replace(['/', '\\'], '-', $ta->tahun);
         $fileName = 'Rapor_' . str_replace(' ', '_', $siswa->user->name) . '_' . $tahunAman . '.pdf';
-        
-        // return $pdf->download($fileName); // Jika ingin langsung download
-        return $pdf->stream($fileName); // Jika ingin preview di browser dahulu
+
+        return $pdf->stream($fileName);
     }
     public function cetakTemplateAbsen($kelasId, $bulan, $tahun)
     {
         $user = auth()->user();
-        if ($user && $user->hasRole('guru') && !$user->hasRole('admin')) {
+        if ($user && $user->hasRole('guru') && ! $user->isAnyAdmin()) {
             $tahunAjaranId = TahunAjaran::forDate(\Carbon\Carbon::createFromDate($tahun, $bulan, 1))?->id;
             $isWali = false;
             if ($user->guru) {
@@ -112,12 +134,13 @@ class PdfCetakController extends Controller
                     ->when($tahunAjaranId, fn ($query) => $query->where('tahun_ajaran_id', $tahunAjaranId))
                     ->exists();
             }
-            if (!$isWali) {
+            if (! $isWali) {
                 abort(403, 'Akses ditolak: Anda hanya dapat mengunduh format absensi untuk kelas perwalian Anda.');
             }
         }
 
-        $kelas = \App\Models\Kelas::with('wali_kelas.user')->findOrFail($kelasId);
+        $kelas = \App\Models\Kelas::with(['wali_kelas.user', 'unit'])->findOrFail($kelasId);
+        \App\Support\UnitContext::authorizeUnit($user, $kelas->unit_id);
         $tahunAjaranId = TahunAjaran::forDate(\Carbon\Carbon::createFromDate($tahun, $bulan, 1))?->id;
         $rombel = \App\Models\Rombel::with('waliKelas.user')
             ->where('kelas_id', $kelasId)

@@ -4,6 +4,7 @@ namespace App\Livewire\Student;
 
 use App\Models\PaymentSubmission;
 use App\Models\Tagihan;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -38,6 +39,17 @@ class StudentPaymentIndex extends Component
 
     public function submit(): void
     {
+        $user = auth()->user();
+        $siswa = $user?->siswa;
+        abort_unless($siswa && $user->can('uploadPaymentProof', $siswa), 403);
+
+        $throttleKey = 'student-payment-upload:' . $user->id;
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->addError('bukti', "Terlalu banyak percobaan unggah bukti pembayaran. Harap tunggu {$seconds} detik lagi.");
+            return;
+        }
+
         $this->validate([
             'tagihanId' => ['required', 'integer'],
             'nominal' => ['required', 'numeric', 'min:1'],
@@ -46,6 +58,13 @@ class StudentPaymentIndex extends Component
             'bukti' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
             'catatanSiswa' => ['nullable', 'string', 'max:500'],
         ]);
+
+        // Sanitasi nama berkas asli dari double extensions dan path traversal
+        $originalName = $this->bukti->getClientOriginalName();
+        if (preg_match('/\.(php|phtml|phar|sh|bat|exe|js|cgi)\./i', $originalName) || str_contains($originalName, "\0")) {
+            $this->addError('bukti', 'Format berkas tidak aman atau mengandung ekstensi ganda yang mencurigakan.');
+            return;
+        }
 
         $tagihan = $this->ownedTagihan($this->tagihanId);
         abort_if($tagihan->status === 'Dibatalkan' || $tagihan->sisa_tagihan <= 0, 422, 'Tagihan tidak dapat diajukan.');
@@ -58,10 +77,12 @@ class StudentPaymentIndex extends Component
             return;
         }
 
+        RateLimiter::hit($throttleKey, 900); // 15 menit
+
         PaymentSubmission::create([
             'tagihan_id' => $tagihan->id,
-            'siswa_id' => auth()->user()->siswa->id,
-            'submitted_by' => auth()->id(),
+            'siswa_id' => $siswa->id,
+            'submitted_by' => $user->id,
             'nominal' => $this->nominal,
             'tanggal_transfer' => $this->tanggalTransfer,
             'metode' => $this->metode,
@@ -76,8 +97,9 @@ class StudentPaymentIndex extends Component
 
     public function cancel(int $id): void
     {
-        $submission = PaymentSubmission::where('id', $id)->where('siswa_id', auth()->user()->siswa->id)->firstOrFail();
-        abort_if($submission->status !== PaymentSubmission::PENDING, 422);
+        $submission = PaymentSubmission::where('id', $id)->firstOrFail();
+        abort_unless(auth()->user()->can('cancel', $submission), 403);
+        
         $submission->update(['status' => PaymentSubmission::CANCELLED]);
         $this->dispatch('notify', ['type' => 'success', 'message' => 'Pengajuan pembayaran dibatalkan.']);
     }
