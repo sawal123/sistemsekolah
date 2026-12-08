@@ -170,6 +170,10 @@ Route::middleware(['auth', 'role:super_admin|admin|admin_unit'])->group(function
     Route::prefix('alumni')->name('admin.alumni.')->group(function () {
         Route::get('/jejak-alumni', JejakAlumniIndex::class)->name('jejak-alumni');
     });
+
+    // ─── Gateway Notifikasi Multi-Channel ───
+    Route::get('/notifikasi-gateway', \App\Livewire\Admin\Notifications\NotificationGatewayIndex::class)
+        ->name('admin.notifications.index');
 });
 
 // ─── Super Admin Exclusive Routes (Portal Yayasan & Master Unit) ───

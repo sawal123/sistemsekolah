@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PaymentSubmission;
 use App\Models\Tagihan;
 use App\Models\User;
+use App\Services\Notifications\MultiChannelNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -45,7 +46,13 @@ class PaymentSubmissionService
                 'pembayaran_id' => $payment->id,
             ]);
 
-            return $submission->fresh(['tagihan', 'pembayaran', 'reviewer']);
+            $fresh = $submission->fresh(['tagihan', 'pembayaran', 'reviewer', 'siswa.user', 'siswa.unit']);
+
+            DB::afterCommit(function () use ($fresh) {
+                app(MultiChannelNotificationService::class)->notifyPaymentApproved($fresh);
+            });
+
+            return $fresh;
         });
     }
 
@@ -65,7 +72,13 @@ class PaymentSubmissionService
                 'reviewed_at' => now(),
             ]);
 
-            return $submission->fresh();
+            $fresh = $submission->fresh(['tagihan', 'siswa.user', 'siswa.unit']);
+
+            DB::afterCommit(function () use ($fresh) {
+                app(MultiChannelNotificationService::class)->notifyPaymentRejected($fresh);
+            });
+
+            return $fresh;
         });
     }
 }

@@ -606,7 +606,16 @@ class PendaftaranMuridBaruIndex extends Component
 
         $this->deleteUnusedModeFiles($data);
 
-        PendaftaranMuridBaru::updateOrCreate(['id' => $this->editId], $data);
+        $previousStatus = $this->editId
+            ? PendaftaranMuridBaru::whereKey($this->editId)->value('status')
+            : null;
+
+        $pendaftar = PendaftaranMuridBaru::updateOrCreate(['id' => $this->editId], $data);
+
+        if ($pendaftar->status === 'Diterima' && $previousStatus !== 'Diterima') {
+            app(\App\Services\Notifications\MultiChannelNotificationService::class)
+                ->notifyPpdbAccepted($pendaftar);
+        }
 
         $this->closeModal();
         $this->dispatch('notify', [
